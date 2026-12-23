@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>King Kariuki — Bulk Social Queue</title>
+  <style>
+    :root {
+      --bg: #0c0c0f;
+      --panel: #16161c;
+      --border: #2a2a35;
+      --text: #f7f7f9;
+      --muted: #a3a3b2;
+      --gold: #F9A834;
+      --gold-bright: #FDB827;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; }
+    h1 { margin: 0 0 6px; font-size: 24px; }
+    .sub { color: var(--muted); margin: 0 0 20px; font-size: 14px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 6px; }
+    input, textarea, button {
+      width: 100%;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #101015;
+      color: var(--text);
+      padding: 10px 12px;
+      font-size: 14px;
+    }
+    textarea { min-height: 180px; resize: vertical; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+    .checks { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+    .checks label { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--text); }
+    .checks input { width: auto; }
+    button {
+      background: linear-gradient(90deg, var(--gold), var(--gold-bright));
+      color: #111;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+      margin-top: 14px;
+    }
+    button.secondary { background: #24242f; color: var(--text); border: 1px solid var(--border); }
+    .summary { display: flex; flex-wrap: wrap; gap: 16px; font-size: 14px; color: var(--gold-bright); margin-top: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border-bottom: 1px solid var(--border); padding: 10px 8px; text-align: left; vertical-align: top; }
+    th { color: var(--muted); }
+    img.thumb { width: 52px; height: 52px; object-fit: cover; border-radius: 6px; }
+    .badge { padding: 3px 8px; border-radius: 999px; font-size: 11px; background: #262218; color: var(--gold-bright); }
+    .hidden { display: none; }
+    .msg { margin-top: 10px; font-size: 13px; color: var(--gold-bright); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>social.kingkariuki.com — Bulk Queue</h1>
+    <p class="sub">Paste up to 50 captions, attach matching images, set a minute gap, and calculate exact first-to-last timelines.</p>
+
+    <div id="authCard" class="card">
+      <h2 style="margin:0 0 8px;font-size:18px;">Unlock Private Queue</h2>
+      <label for="pinInput">Access PIN (set via APP_PIN env var)</label>
+      <input id="pinInput" type="password" placeholder="Enter PIN" />
+      <button id="loginBtn">Unlock</button>
+      <div id="authMsg" class="msg"></div>
+    </div>
+
+    <div id="appCard" class="hidden">
+      <div class="card">
+        <div class="grid">
+          <div>
+            <label for="startTime">First Post Start Time (Local)</label>
+            <input id="startTime" type="datetime-local" />
+          </div>
+          <div>
+            <label for="gapMinutes">Gap Between Posts (Minutes)</label>
+            <input id="gapMinutes" type="number" min="1" value="60" />
+          </div>
+          <div>
+            <label for="activeStartHour">Active Window Start (0–23)</label>
+            <input id="activeStartHour" type="number" min="0" max="23" value="7" />
+          </div>
+          <div>
+            <label for="activeEndHour">Active Window End (1–24)</label>
+            <input id="activeEndHour" type="number" min="1" max="24" value="22" />
+          </div>
+        </div>
+
+        <label>Target Platforms</label>
+        <div class="checks">
+          <label><input type="checkbox" class="plat" value="Facebook" checked /> Facebook</label>
+          <label><input type="checkbox" class="plat" value="Instagram" checked /> Instagram</label>
+          <label><input type="checkbox" class="plat" value="X" checked /> X</label>
+          <label><input type="checkbox" class="plat" value="LinkedIn" /> LinkedIn</label>
+          <label><input type="checkbox" class="plat" value="TikTok" /> TikTok</label>
+        </div>
+
+        <label style="display:inline-flex;align-items:center;gap:8px;margin-top:12px;color:var(--text);">
+          <input id="skipWeekends" type="checkbox" style="width:auto;" /> Skip Saturdays & Sundays
+        </label>
+
+        <label for="captionsText">Bulk Captions (1 per line — optional: <code>Caption text | photo1.jpg</code>)</label>
+        <textarea id="captionsText" placeholder="Post 1 caption&#10;Post 2 caption&#10;Post 3 caption"></textarea>
+
+        <label for="imagesInput">Images (select up to 60 files; matched by filename or order)</label>
+        <input id="imagesInput" type="file" accept="image/*" multiple />
+
+        <button id="scheduleBtn">Calculate & Queue Posts</button>
+        <div id="summary" class="summary"></div>
+        <div id="appMsg" class="msg"></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+          <h2 style="margin:0;font-size:18px;">Scheduled Queue (<span id="count">0</span>)</h2>
+          <div style="display:flex;gap:8px;width:auto;">
+            <button id="clearBtn" class="secondary" style="width:auto;margin:0;">Clear Queue</button>
+            <button id="logoutBtn" class="secondary" style="width:auto;margin:0;">Lock</button>
+          </div>
+        </div>
+        <div style="overflow-x:auto;margin-top:12px;">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Image</th>
+                <th>Caption</th>
+                <th>Platforms</th>
+                <th>Scheduled For</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="queueBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const authCard = document.getElementById('authCard');
+    const appCard = document.getElementById('appCard');
+    const queueBody = document.getElementById('queueBody');
+    const countEl = document.getElementById('count');
+    const summaryEl = document.getElementById('summary');
+
+    const nowPlus = new Date(Date.now() + 15 * 60 * 1000);
+    nowPlus.setMinutes(nowPlus.getMinutes() - nowPlus.getTimezoneOffset());
+    document.getElementById('startTime').value = nowPlus.toISOString().slice(0, 16);
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    }
+
+    function fileToDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve({ name: file.name, dataUrl: reader.result });
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function renderPosts(posts) {
+      countEl.textContent = posts.length;
+      if (posts.length) {
+        const first = new Date(posts[0].scheduledFor).toLocaleString();
+        const last = new Date(posts[posts.length - 1].scheduledFor).toLocaleString();
+        summaryEl.innerHTML = `<span>First Post: <strong>${first}</strong></span><span>Last Post: <strong>${last}</strong></span>`;
+      } else {
+        summaryEl.innerHTML = '';
+      }
+      queueBody.innerHTML = posts.map((p) => `
+        <tr>
+          <td>${p.order}</td>
+          <td>${p.imageUrl ? `<img class="thumb" src="${p.imageUrl}" alt="" />` : '—'}</td>
+          <td>${escapeHtml(p.caption)}</td>
+          <td>${(p.platforms || []).join(', ')}</td>
+          <td>${new Date(p.scheduledFor).toLocaleString()}</td>
+          <td><span class="badge">${p.status}</span></td>
+          <td><button class="secondary" style="width:auto;margin:0;padding:6px 10px;" onclick="deletePost('${p.id}')">Remove</button></td>
+        </tr>
+      `).join('');
+    }
+
+    async function loadSession() {
+      const res = await fetch('/api/session');
+      const data = await res.json();
+      if (data.authenticated) {
+        authCard.classList.add('hidden');
+        appCard.classList.remove('hidden');
+        await loadPosts();
+      }
+    }
+
+    async function loadPosts() {
+      const res = await fetch('/api/posts');
+      if (res.status === 401) {
+        authCard.classList.remove('hidden');
+        appCard.classList.add('hidden');
+        return;
+      }
+      const db = await res.json();
+      renderPosts(db.posts || []);
+    }
+
+    document.getElementById('loginBtn').addEventListener('click', async () => {
+      const pin = document.getElementById('pinInput').value;
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        document.getElementById('authMsg').textContent = data.error || 'Login failed';
+        return;
+      }
+      document.getElementById('authMsg').textContent = '';
+      await loadSession();
+    });
+
+    document.getElementById('scheduleBtn').addEventListener('click', async () => {
+      const msg = document.getElementById('appMsg');
+      msg.textContent = 'Calculating timeline and saving images...';
+
+      const startLocal = document.getElementById('startTime').value;
+      const platforms = Array.from(document.querySelectorAll('.plat:checked')).map((el) => el.value);
+      const fileList = Array.from(document.getElementById('imagesInput').files || []);
+      const images = await Promise.all(fileList.map(fileToDataUrl));
+
+      const res = await fetch('/api/posts/bulk-schedule', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          startTime: startLocal ? new Date(startLocal).toISOString() : new Date().toISOString(),
+          gapMinutes: Number(document.getElementById('gapMinutes').value),
+          activeStartHour: Number(document.getElementById('activeStartHour').value),
+          activeEndHour: Number(document.getElementById('activeEndHour').value),
+          skipWeekends: document.getElementById('skipWeekends').checked,
+          captionsText: document.getElementById('captionsText').value,
+          platforms,
+          images
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        msg.textContent = data.error || 'Failed to schedule';
+        return;
+      }
+      msg.textContent = `Queued ${data.created} posts.`;
+      renderPosts(data.posts || []);
+    });
+
+    window.deletePost = async (id) => {
+      const res = await fetch(`/api/posts/${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        const data = await res.json();
+        renderPosts(data.posts || []);
+      }
+    };
+
+    document.getElementById('clearBtn').addEventListener('click', async () => {
+      const res = await fetch('/api/posts/clear-all', { method: 'POST' });
+      if (res.ok) renderPosts([]);
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      authCard.classList.remove('hidden');
+      appCard.classList.add('hidden');
+    });
+
+    loadSession();
+  </script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "name": "social-kingkariuki-queue",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Private bulk social media queue & minute-gap scheduler for social.kingkariuki.com",
+  "main": "server.js",
+  "scripts": {
+    "build": "echo 'No build step required'",
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
